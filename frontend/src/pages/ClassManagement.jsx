@@ -3,13 +3,14 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import API from '../api/axios';
 
-const ClassManagement = ({ client = API, demo = false }) => {
+const ClassManagement = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [classData, setClassData] = useState(null);
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [tab, setTab] = useState('attendance'); // 'attendance' or 'history'
 
   useEffect(() => {
@@ -20,11 +21,11 @@ const ClassManagement = ({ client = API, demo = false }) => {
     if (tab === 'attendance') {
       fetchTodayAttendance();
     }
-  }, [id, tab]);
+  }, [selectedDate, tab]);
 
   const fetchClassDetails = async () => {
     try {
-      const { data } = await client.get(`/classes/${id}`);
+      const { data } = await API.get(`/classes/${id}`);
       setClassData(data.data);
     } catch (error) {
       console.error('Error fetching class:', error);
@@ -36,7 +37,7 @@ const ClassManagement = ({ client = API, demo = false }) => {
 
   const fetchTodayAttendance = async () => {
     try {
-      const { data } = await client.get(`/attendance/class/${id}/today`);
+      const { data } = await API.get(`/attendance/class/${id}/today`);
       setStudents(data.data);
     } catch (error) {
       console.error('Error fetching attendance:', error);
@@ -63,7 +64,7 @@ const ClassManagement = ({ client = API, demo = false }) => {
     const student = students.find(s => s.studentId === studentId);
     setSaving(true);
     try {
-      await client.post('/attendance/mark', {
+      await API.post('/attendance/mark', {
         classId: id,
         studentId,
         status: student.status,
@@ -82,7 +83,7 @@ const ClassManagement = ({ client = API, demo = false }) => {
     try {
       await Promise.all(
         students.map(student =>
-          client.post('/attendance/mark', {
+          API.post('/attendance/mark', {
             classId: id,
             studentId: student.studentId,
             status: student.status,
@@ -131,12 +132,7 @@ const ClassManagement = ({ client = API, demo = false }) => {
   return (
     <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto">
-        {demo ? (
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-            <p>DanceVerse demo · Fictional roster · Changes last until reload</p>
-            <button className="btn-primary" onClick={() => window.location.reload()}>Reset demo</button>
-          </div>
-        ) : (
+        {/* Back Button */}
         <Link to="/dashboard">
           <motion.button
             whileHover={{ x: -5 }}
@@ -146,7 +142,6 @@ const ClassManagement = ({ client = API, demo = false }) => {
             Back to Dashboard
           </motion.button>
         </Link>
-        )}
 
         {/* Class Header */}
         <motion.div
@@ -188,7 +183,7 @@ const ClassManagement = ({ client = API, demo = false }) => {
           </div>
         </motion.div>
 
-        {!demo && (
+        {/* Tabs */}
         <div className="flex space-x-4 mb-8">
           <motion.button
             whileHover={{ scale: 1.05 }}
@@ -215,7 +210,6 @@ const ClassManagement = ({ client = API, demo = false }) => {
             Attendance History
           </motion.button>
         </div>
-        )}
 
         {/* Attendance Tab */}
         {tab === 'attendance' && (
@@ -224,9 +218,20 @@ const ClassManagement = ({ client = API, demo = false }) => {
             animate={{ opacity: 1 }}
             className="space-y-6"
           >
-            <p className="text-gray-300">
-              Mark attendance for today{demo ? '. Save all to review the updated roster.' : ' (studio server time).'}
-            </p>
+            {/* Date Selector */}
+            <div className="glass-card p-6">
+              <label className="block text-sm font-medium text-gray-300 mb-3">
+                Select Date
+              </label>
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="px-4 py-2 rounded-lg bg-dark-lighter border border-accent-purple text-white"
+              />
+            </div>
+
+            {/* Students Table */}
             <div className="glass-card overflow-hidden">
               {students.length === 0 ? (
                 <div className="p-12 text-center">
@@ -269,7 +274,6 @@ const ClassManagement = ({ client = API, demo = false }) => {
                           <td className="px-6 py-4 text-gray-400 text-sm">{student.email}</td>
                           <td className="px-6 py-4">
                             <select
-                              aria-label={`Status for ${student.name}`}
                               value={student.status}
                               onChange={(e) => handleAttendanceChange(student.studentId, e.target.value)}
                               className={`px-3 py-2 rounded-lg border text-sm font-medium cursor-pointer transition-all ${
@@ -288,7 +292,6 @@ const ClassManagement = ({ client = API, demo = false }) => {
                           <td className="px-6 py-4">
                             <input
                               type="text"
-                              aria-label={`Notes for ${student.name}`}
                               placeholder="Add notes..."
                               value={student.notes}
                               onChange={(e) => handleNotesChange(student.studentId, e.target.value)}
